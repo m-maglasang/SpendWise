@@ -1,26 +1,3 @@
-"""
-SpendWise  -  small steps, big savings      (one file, desktop app)
-=====================================================================
-Run it with:        python SpendWise.py          (needs:  pip install PyQt6)
-
-What it does
-  * Sign up / log in (each person only sees their own data)
-  * Weekly AND monthly budgets, expenses and totals (all money shown in pesos: P)
-  * The 50/30/20 rule shown as three jars: Needs 50%, Wants 30%, Savings 20%
-  * Strong-password rules with a live checklist on the Sign up page
-  * Add / edit / search / filter expenses, your own categories, CSV export
-  * Deleted expenses go to the Archive: restore them within 30 days, then they're removed for good
-  * A friendly "it worked!" pop-up after every important action
-
-How this file is organised (read it top to bottom)
-  1. Money, weeks/months and the 50/30/20 math     (plain Python, no windows)
-  2. Passwords and the login limiter               (plain Python)
-  3. The Database class                            (all SQLite code lives here)
-  4. Look and feel (colors) and small helpers
-  5. Custom widgets (jars, donut chart, cards)
-  6. Dialogs and pages
-  7. Login page, main window, and main()
-"""
 import calendar
 import csv
 import hashlib
