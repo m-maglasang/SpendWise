@@ -8,7 +8,8 @@ What it does
   * Weekly AND monthly budgets, expenses and totals (all money shown in pesos: P)
   * The 50/30/20 rule shown as three jars: Needs 50%, Wants 30%, Savings 20%
   * Strong-password rules with a live checklist on the Sign up page
-  * Add / edit / search / filter expenses, your own categories, CSV export
+  * Add / edit / search / filter expenses (select several at once to delete or restore), CSV export
+  * Your own categories, with your own emoji (add, edit, delete)
   * Deleted expenses go to the Archive: restore them within 30 days, then they're removed for good
   * A friendly "it worked!" pop-up after every important action
 
@@ -39,7 +40,7 @@ from pathlib import Path
 from PyQt6.QtCore import QDate, QRectF, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QDateEdit, QDialog, QFileDialog,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog,
     QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar,
     QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem,
@@ -353,7 +354,27 @@ DEFAULT_CATEGORIES = (
     ("Savings", "savings", "\U0001F437"),
     ("Emergency Fund", "savings", "\U0001F6DF"),
 )
-BUCKET_EMOJI = {"needs": "\U0001F4CC", "wants": "\U0001F380", "savings": "\U0001F4B0"}
+BUCKET_EMOJI = {"needs": "\U0001F4CC", "wants": "\U0001F380", "savings": "\U0001F4B0"}   # used when you pick no emoji
+
+# Quick-pick list for the category emoji (you can also type or paste any emoji yourself)
+EMOJI_CHOICES = (
+    "🛒", "🍎", "🥗", "🍚", "☕", "🧋", "🍔", "🍕", "🍜", "🚌", "🚕", "⛽", "💡", "💧",
+    "📱", "🌐", "💊", "🏥", "📚", "✏️", "🎒", "🏠", "🛋️", "👕", "👟", "🛍️", "💄", "💅",
+    "🎮", "🎬", "🎵", "📺", "🎁", "🐶", "🐱", "🌸", "✈️", "🏖️", "💪", "⚽", "🎓", "💰",
+    "🐷", "🛟", "🏦", "📈", "💳", "🎀", "🧾", "🧴", "🚿", "🔧",
+)
+
+
+def clean_emoji(text):
+    """Check a typed emoji. Returns (emoji_or_None, error_or_None). Empty means 'use the default'."""
+    text = (text or "").strip()
+    if not text:
+        return None, None
+    if len(text) > 8:
+        return None, "Please use just one emoji"
+    if text.isascii() or any(c.isalnum() for c in text):
+        return None, "Please use an emoji (no letters or numbers)"
+    return text, None
 
 
 class Database:
@@ -389,6 +410,16 @@ class Database:
             self.conn.rollback()
             raise
 
+    def _write_many(self, sql, rows):
+        """Run one statement for many rows as ONE all-or-nothing step. Returns how many rows changed."""
+        try:
+            cursor = self.conn.executemany(sql, rows)
+            self.conn.commit()
+            return cursor.rowcount
+        except sqlite3.Error:
+            self.conn.rollback()
+            raise
+
     # ----- users -----
     def create_user(self, username, password_hash):
         """Create the user AND their starter categories in one all-or-nothing step."""
@@ -415,12 +446,26 @@ class Database:
             "ORDER BY CASE bucket WHEN 'needs' THEN 1 WHEN 'wants' THEN 2 ELSE 3 END, name",
             (user_id,)).fetchall()
 
-    def add_category(self, user_id, name, bucket):
+    def get_category(self, user_id, category_id):
+        return self.conn.execute("SELECT * FROM categories WHERE user_id = ? AND category_id = ?",
+                                 (user_id, category_id)).fetchone()
+
+    def add_category(self, user_id, name, bucket, emoji=None):
         try:
             self._write("INSERT INTO categories (user_id, name, bucket, emoji) VALUES (?, ?, ?, ?)",
-                        (user_id, name, bucket, BUCKET_EMOJI[bucket]))
+                        (user_id, name, bucket, emoji or BUCKET_EMOJI[bucket]))
         except sqlite3.IntegrityError:
             raise ValueError("You already have a category with that name")
+
+    def update_category(self, user_id, category_id, name, bucket, emoji=None):
+        """Change a category's name, group or emoji. Its expenses follow it automatically."""
+        try:
+            cursor = self._write("UPDATE categories SET name = ?, bucket = ?, emoji = ? "
+                                 "WHERE user_id = ? AND category_id = ?",
+                                 (name, bucket, emoji or BUCKET_EMOJI[bucket], user_id, category_id))
+        except sqlite3.IntegrityError:
+            raise ValueError("You already have a category with that name")
+        return cursor.rowcount > 0
 
     def delete_category(self, user_id, category_id):
         try:
@@ -476,28 +521,29 @@ class Database:
         return cursor.rowcount > 0
 
     # ----- the Archive: "deleting" only hides an expense; it can be restored for 30 days -----
-    def archive_expense(self, user_id, expense_id):
-        cursor = self._write("UPDATE expenses SET deleted_at = ? "
-                             "WHERE user_id = ? AND expense_id = ? AND deleted_at IS NULL",
-                             (now_text(), user_id, expense_id))
-        return cursor.rowcount > 0
+    def archive_expenses(self, user_id, expense_ids):
+        """Move one or many expenses to the Archive. Returns how many were moved."""
+        now = now_text()
+        return self._write_many("UPDATE expenses SET deleted_at = ? "
+                                "WHERE user_id = ? AND expense_id = ? AND deleted_at IS NULL",
+                                [(now, user_id, i) for i in expense_ids])
 
     def list_archived(self, user_id):
         return self.conn.execute(
             self._SELECT + "WHERE e.user_id = ? AND e.deleted_at IS NOT NULL AND e.deleted_at >= ? "
             "ORDER BY e.deleted_at DESC", (user_id, archive_cutoff())).fetchall()
 
-    def restore_expense(self, user_id, expense_id):
-        cursor = self._write("UPDATE expenses SET deleted_at = NULL WHERE user_id = ? AND expense_id = ? "
-                             "AND deleted_at IS NOT NULL AND deleted_at >= ?",
-                             (user_id, expense_id, archive_cutoff()))
-        return cursor.rowcount > 0
+    def restore_expenses(self, user_id, expense_ids):
+        """Bring one or many expenses back from the Archive. Returns how many were restored."""
+        cutoff = archive_cutoff()
+        return self._write_many("UPDATE expenses SET deleted_at = NULL WHERE user_id = ? AND expense_id = ? "
+                                "AND deleted_at IS NOT NULL AND deleted_at >= ?",
+                                [(user_id, i, cutoff) for i in expense_ids])
 
-    def delete_forever(self, user_id, expense_id):
-        """Permanently remove an expense that is already in the Archive."""
-        cursor = self._write("DELETE FROM expenses WHERE user_id = ? AND expense_id = ? "
-                             "AND deleted_at IS NOT NULL", (user_id, expense_id))
-        return cursor.rowcount > 0
+    def delete_forever(self, user_id, expense_ids):
+        """Permanently remove expenses that are already in the Archive. Returns how many."""
+        return self._write_many("DELETE FROM expenses WHERE user_id = ? AND expense_id = ? "
+                                "AND deleted_at IS NOT NULL", [(user_id, i) for i in expense_ids])
 
     def purge_expired(self):
         """Permanently remove everything that has been in the Archive for more than 30 days."""
@@ -666,6 +712,12 @@ QListWidget::item { padding: 6px 8px; border-radius: 10px; }
 QHeaderView::section { background: #fffaf3; color: #8c7b7f; border: none;
     border-bottom: 2px solid #eadfd0; padding: 8px; font-weight: 700; }
 
+/* ----- checkbox ----- */
+QCheckBox { spacing: 8px; font-weight: 700; }
+QCheckBox::indicator { width: 18px; height: 18px; border-radius: 6px;
+    border: 2px solid #d9c9b4; background: white; }
+QCheckBox::indicator:checked { background: #e0709f; border: 2px solid #e0709f; }
+
 /* ----- login page ----- */
 QFrame#hero { background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
     stop:0 #fbc9de, stop:0.5 #f9d9e6, stop:1 #fce8a6); }
@@ -687,8 +739,14 @@ def clear_layout(layout):
             clear_layout(item.layout())
 
 
+def plural(count, word):
+    """plural(1, 'expense') -> '1 expense'   |   plural(3, 'expense') -> '3 expenses'"""
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
 def make_label(text="", name=None, wrap=False, align=None):
     label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)          # show text exactly as typed (no HTML tricks)
     if name:
         label.setObjectName(name)
     if wrap:
@@ -717,13 +775,14 @@ def make_card(title=None):
     return card, layout
 
 
-def make_table(headers):
-    """A read-only table whose rows can be selected."""
+def make_table(headers, multi=False):
+    """A read-only table whose rows can be selected (multi=True: Ctrl/Shift-click to pick several)."""
     table = QTableWidget(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+    table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection if multi
+                           else QAbstractItemView.SelectionMode.SingleSelection)
     table.verticalHeader().setVisible(False)
     table.verticalHeader().setDefaultSectionSize(40)
     table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -1277,7 +1336,7 @@ class DashboardPage(QFrame):
             swatch.setStyleSheet(f"background: {DONUT_COLORS[i % len(DONUT_COLORS)]}; border-radius: 5px;")
             percent = make_label(f"{round(row['total'] * 100 / grand_total)}%", "muted")
             self.legend.addWidget(swatch, i, 0)
-            self.legend.addWidget(QLabel(f"{row['emoji']} {row['name']}"), i, 1)
+            self.legend.addWidget(make_label(f"{row['emoji']} {row['name']}"), i, 1)
             self.legend.addWidget(make_label(peso(row["total"]), "jarAmount"), i, 2)
             self.legend.addWidget(percent, i, 3)
         self.empty_label.setVisible(not totals)
@@ -1334,16 +1393,20 @@ class ExpensesPage(QFrame):
         layout.addLayout(filters)
 
         card, card_layout = make_card()
-        self.table = make_table(["Date", "Category", "Description", f"Amount ({PESO})"])
+        self.table = make_table(["Date", "Category", "Description", f"Amount ({PESO})"], multi=True)
         card_layout.addWidget(self.table)
+        card_layout.addWidget(make_label("Tip: hold Ctrl or Shift to select several expenses at once.", "muted"))
         bottom = QHBoxLayout()
         self.total_label = make_label("", "h2")
+        select_all_button = make_button("Select all", "soft")
+        select_all_button.clicked.connect(self.table.selectAll)
         edit_button = make_button("Edit selected", "soft")
         edit_button.clicked.connect(self.on_edit)
         delete_button = make_button("Delete selected", "danger")
         delete_button.clicked.connect(self.on_delete)
         bottom.addWidget(self.total_label)
         bottom.addStretch()
+        bottom.addWidget(select_all_button)
         bottom.addWidget(edit_button)
         bottom.addWidget(delete_button)
         card_layout.addLayout(bottom)
@@ -1377,11 +1440,10 @@ class ExpensesPage(QFrame):
         count = len(rows)
         self.total_label.setText(f"Total: {peso(total)}   ({count} expense{'s' if count != 1 else ''})")
 
-    def selected_expense_id(self):
-        items = self.table.selectedItems()
-        if not items:
-            return None
-        return self.table.item(items[0].row(), 0).data(Qt.ItemDataRole.UserRole)
+    def selected_expense_ids(self):
+        """The ids of every selected row (it can be one, or many)."""
+        rows = sorted({item.row() for item in self.table.selectedItems()})
+        return [self.table.item(row, 0).data(Qt.ItemDataRole.UserRole) for row in rows]
 
     def on_add(self):
         saved = run_expense_dialog(self, self.shell.db, self.shell.user_id)
@@ -1391,11 +1453,14 @@ class ExpensesPage(QFrame):
                             "was added to your expenses.", "\U0001F389")
 
     def on_edit(self):
-        expense_id = self.selected_expense_id()
-        if expense_id is None:
+        ids = self.selected_expense_ids()
+        if not ids:
             QMessageBox.information(self, "SpendWise", "Please select an expense first.")
             return
-        expense = self.shell.db.get_expense(self.shell.user_id, expense_id)
+        if len(ids) > 1:
+            QMessageBox.information(self, "SpendWise", "Please select just one expense to edit.")
+            return
+        expense = self.shell.db.get_expense(self.shell.user_id, ids[0])
         saved = run_expense_dialog(self, self.shell.db, self.shell.user_id, expense) if expense else None
         if saved:
             self.shell.data_changed()
@@ -1403,24 +1468,28 @@ class ExpensesPage(QFrame):
                             f"It is now {peso(saved['amount_cents'])}.", "\u2728")
 
     def on_delete(self):
-        expense_id = self.selected_expense_id()
-        if expense_id is None:
+        ids = self.selected_expense_ids()
+        if not ids:
             QMessageBox.information(self, "SpendWise", "Please select an expense first.")
             return
+        many = len(ids) > 1
         answer = QMessageBox.question(
-            self, "Delete expense",
-            f"Move the selected expense to the Archive?\nYou can restore it within {ARCHIVE_DAYS} days.",
+            self, "Delete expenses" if many else "Delete expense",
+            f"Move {'the ' + str(len(ids)) + ' selected expenses' if many else 'the selected expense'} "
+            f"to the Archive?\nYou can restore {'them' if many else 'it'} within {ARCHIVE_DAYS} days.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
-            self.shell.db.archive_expense(self.shell.user_id, expense_id)    # hidden, not erased
+            moved = self.shell.db.archive_expenses(self.shell.user_id, ids)    # hidden, not erased
         except sqlite3.Error as error:
-            QMessageBox.critical(self, "SpendWise", f"Could not delete the expense: {error}")
+            QMessageBox.critical(self, "SpendWise", f"Could not delete the expenses: {error}")
             return
         self.shell.data_changed()
-        self.shell.done("Expense deleted", f"The expense was moved to the Archive. You can restore it "
-                        f"from the Archive page within {ARCHIVE_DAYS} days.", "\U0001F5D1\uFE0F")
+        self.shell.done("Expenses deleted" if moved != 1 else "Expense deleted",
+                        f"{plural(moved, 'expense')} {'was' if moved == 1 else 'were'} moved to the Archive. "
+                        f"You can restore {'it' if moved == 1 else 'them'} from the Archive page "
+                        f"within {ARCHIVE_DAYS} days.", "\U0001F5D1\uFE0F")
 
     def on_export(self):
         """File handling: write the filtered expenses into a CSV file you can open in Excel."""
@@ -1446,6 +1515,90 @@ class ExpensesPage(QFrame):
             return
         self.shell.done("Export complete", f"Saved {len(rows)} expense{'s' if len(rows) != 1 else ''} to:\n{path}",
                         "\U0001F4C4")
+
+
+class CategoryDialog(QDialog):
+    """Pop-up to add or edit a category: its name, its group (Needs/Wants/Savings) and its emoji."""
+
+    def __init__(self, parent, taken_names, category=None):
+        super().__init__(parent)
+        self.values = None                                     # filled in when Save works
+        self.taken = {name.lower() for name in taken_names}    # names that are already used
+        self.setWindowTitle("Edit category" if category else "Add a category")
+        self.setMinimumWidth(460)
+
+        self.name_edit = QLineEdit()
+        self.name_edit.setPlaceholderText("e.g. Pet food")
+        self.name_edit.setMaxLength(30)
+        self.group_combo = QComboBox()
+        for spec in BUCKET_SPECS:
+            self.group_combo.addItem(f"{spec.emoji}  {spec.label}  ({spec.percent}%)", spec.key)
+        self.emoji_edit = QLineEdit()                          # type or paste ANY emoji here
+        self.emoji_edit.setPlaceholderText("\U0001F436")
+        self.emoji_edit.setMaxLength(8)
+        self.emoji_edit.setMaximumWidth(110)
+        self.emoji_pick = QComboBox()                          # ...or pick one from the list
+        self.emoji_pick.addItem("Pick one...", "")
+        for emoji in EMOJI_CHOICES:
+            self.emoji_pick.addItem(emoji, emoji)
+        self.emoji_pick.setMaxVisibleItems(12)
+        self.emoji_pick.currentIndexChanged.connect(self.on_pick)
+        self.error_label = make_label("", "error", wrap=True)
+
+        if category:                                           # editing: show the current values
+            self.name_edit.setText(category["name"])
+            self.group_combo.setCurrentIndex(max(0, self.group_combo.findData(category["bucket"])))
+            self.emoji_edit.setText(category["emoji"])
+
+        emoji_row = QHBoxLayout()
+        emoji_row.addWidget(self.emoji_edit)
+        emoji_row.addWidget(self.emoji_pick)
+        emoji_row.addStretch()
+        form = QFormLayout()
+        form.setSpacing(12)
+        form.addRow("Name", self.name_edit)
+        form.addRow("Group", self.group_combo)
+        form.addRow("Emoji", emoji_row)
+        hint = "Leave the emoji empty to use the group's default emoji."
+        if category:
+            hint += " Changing the group also moves this category's past expenses into the new jar."
+        save_button = make_button("Save category", "primary")
+        cancel_button = make_button("Cancel", "soft")
+        save_button.setDefault(True)
+        save_button.clicked.connect(self.on_save)
+        cancel_button.clicked.connect(self.reject)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(save_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 22)
+        layout.setSpacing(14)
+        layout.addWidget(make_label("\U0001F308 " + self.windowTitle(), "h2"))
+        layout.addLayout(form)
+        layout.addWidget(make_label(hint, "muted", wrap=True))
+        layout.addWidget(self.error_label)
+        layout.addLayout(buttons)
+
+    def on_pick(self, *_):
+        emoji = self.emoji_pick.currentData()
+        if emoji:
+            self.emoji_edit.setText(emoji)
+
+    def on_save(self):
+        name = " ".join(self.name_edit.text().split())
+        if not name:
+            self.error_label.setText("Please type a category name.")
+            return
+        if name.lower() in self.taken:
+            self.error_label.setText("You already have a category with that name")
+            return
+        emoji, problem = clean_emoji(self.emoji_edit.text())
+        if problem:
+            self.error_label.setText(problem)
+            return
+        self.values = {"name": name, "bucket": self.group_combo.currentData(), "emoji": emoji}
+        self.accept()
 
 
 class BudgetPage(QFrame):
@@ -1522,28 +1675,24 @@ class BudgetPage(QFrame):
         category_card, category_layout = make_card("\U0001F308 Your categories")
         category_layout.addWidget(make_label(
             "Every category belongs to Needs, Wants, or Savings, so SpendWise knows which jar to fill. "
-            "Add your own!", "sub", wrap=True))
-        add_row = QHBoxLayout()
-        self.category_name = QLineEdit()
-        self.category_name.setPlaceholderText("New category, e.g. Pet food")
-        self.category_name.setMaxLength(30)
-        self.category_group = QComboBox()
-        for spec in BUCKET_SPECS:
-            self.category_group.addItem(spec.label, spec.key)
-        add_button = make_button("Add category", "primary")
+            "Add your own, or edit one to change its name, group or emoji.", "sub", wrap=True))
+        button_row = QHBoxLayout()
+        add_button = make_button("+ Add category", "primary")
         add_button.clicked.connect(self.on_add_category)
-        add_row.addWidget(self.category_name, 1)
-        add_row.addWidget(self.category_group)
-        add_row.addWidget(add_button)
-        category_layout.addLayout(add_row)
+        edit_button = make_button("Edit selected", "soft")
+        edit_button.clicked.connect(self.on_edit_category)
+        delete_button = make_button("Delete selected", "danger")
+        delete_button.clicked.connect(self.on_delete_category)
+        button_row.addWidget(add_button)
+        button_row.addStretch()
+        button_row.addWidget(edit_button)
+        button_row.addWidget(delete_button)
+        category_layout.addLayout(button_row)
         self.category_message = make_label("", "error", wrap=True)
         category_layout.addWidget(self.category_message)
         self.category_list = QListWidget()
         self.category_list.setMinimumHeight(240)
-        delete_button = make_button("Delete selected category", "danger")
-        delete_button.clicked.connect(self.on_delete_category)
         category_layout.addWidget(self.category_list)
-        category_layout.addWidget(delete_button, 0, Qt.AlignmentFlag.AlignRight)
         layout.addWidget(category_card)
         layout.addStretch()
 
@@ -1602,19 +1751,43 @@ class BudgetPage(QFrame):
                         "\U0001F496")
 
     def on_add_category(self):
-        name = " ".join(self.category_name.text().split())
-        if not name:
-            self.category_message.setText("Please type a category name.")
+        db, user_id = self.shell.db, self.shell.user_id
+        dialog = CategoryDialog(self, [c["name"] for c in db.get_categories(user_id)])
+        if not dialog.exec():
             return
+        v = dialog.values
         try:
-            self.shell.db.add_category(self.shell.user_id, name, self.category_group.currentData())
+            db.add_category(user_id, v["name"], v["bucket"], v["emoji"])
         except ValueError as error:
             self.category_message.setText(str(error))
             return
         self.category_message.setText("")
-        self.category_name.clear()
         self.shell.data_changed()
-        self.shell.done("Category added", f"\u201c{name}\u201d was added to your categories.", "\U0001F380")
+        self.shell.done("Category added", f"\u201c{v['name']}\u201d was added to your categories.",
+                        v["emoji"] or "\U0001F380")
+
+    def on_edit_category(self):
+        db, user_id = self.shell.db, self.shell.user_id
+        item = self.category_list.currentItem()
+        if item is None:
+            self.category_message.setText("Please select a category first.")
+            return
+        category = db.get_category(user_id, item.data(Qt.ItemDataRole.UserRole))
+        if category is None:
+            return
+        other_names = [c["name"] for c in db.get_categories(user_id) if c["category_id"] != category["category_id"]]
+        dialog = CategoryDialog(self, other_names, category)
+        if not dialog.exec():
+            return
+        v = dialog.values
+        try:
+            db.update_category(user_id, category["category_id"], v["name"], v["bucket"], v["emoji"])
+        except ValueError as error:
+            self.category_message.setText(str(error))
+            return
+        self.category_message.setText("")
+        self.shell.data_changed()
+        self.shell.done("Category updated", f"\u201c{v['name']}\u201d was updated.", v["emoji"] or "\u2728")
 
     def on_delete_category(self):
         item = self.category_list.currentItem()
@@ -1648,15 +1821,19 @@ class ArchivePage(QFrame):
 
         card, card_layout = make_card()
         self.table = make_table(["Spent on", "Category", "Description", f"Amount ({PESO})",
-                                 "Deleted on", "Time left"])
+                                 "Deleted on", "Time left"], multi=True)
         self.empty_label = make_label("\U0001F331 The archive is empty. Deleted expenses will show up here.",
                                       "muted", wrap=True)
         restore_button = make_button("Restore selected", "primary")
         restore_button.clicked.connect(self.on_restore)
         forever_button = make_button("Delete forever", "danger")
         forever_button.clicked.connect(self.on_delete_forever)
+        select_all_button = make_button("Select all", "soft")
+        select_all_button.clicked.connect(self.table.selectAll)
         buttons = QHBoxLayout()
+        buttons.addWidget(make_label("Tip: hold Ctrl or Shift to select several.", "muted"))
         buttons.addStretch()
+        buttons.addWidget(select_all_button)
         buttons.addWidget(forever_button)
         buttons.addWidget(restore_button)
         card_layout.addWidget(self.table)
@@ -1678,46 +1855,49 @@ class ArchivePage(QFrame):
             self.table.setItem(row, 5, table_item(f"{days} day{'s' if days != 1 else ''} left"))
         self.empty_label.setVisible(not rows)
 
-    def selected_expense_id(self):
-        items = self.table.selectedItems()
-        if not items:
-            return None
-        return self.table.item(items[0].row(), 0).data(Qt.ItemDataRole.UserRole)
+    def selected_expense_ids(self):
+        """The ids of every selected row (it can be one, or many)."""
+        rows = sorted({item.row() for item in self.table.selectedItems()})
+        return [self.table.item(row, 0).data(Qt.ItemDataRole.UserRole) for row in rows]
 
     def on_restore(self):
-        expense_id = self.selected_expense_id()
-        if expense_id is None:
+        ids = self.selected_expense_ids()
+        if not ids:
             QMessageBox.information(self, "SpendWise", "Please select an expense first.")
             return
         try:
-            restored = self.shell.db.restore_expense(self.shell.user_id, expense_id)
+            restored = self.shell.db.restore_expenses(self.shell.user_id, ids)
         except sqlite3.Error as error:
-            QMessageBox.critical(self, "SpendWise", f"Could not restore the expense: {error}")
+            QMessageBox.critical(self, "SpendWise", f"Could not restore the expenses: {error}")
             return
         self.shell.data_changed()
         if restored:
-            self.shell.done("Expense restored", "The expense is back in your expenses list "
-                            "(and in your totals).", "\u267B\uFE0F")
-        else:
-            QMessageBox.warning(self, "SpendWise", "That expense can no longer be restored.")
+            self.shell.done("Expenses restored" if restored != 1 else "Expense restored",
+                            f"{plural(restored, 'expense')} {'is' if restored == 1 else 'are'} back in your "
+                            "expenses list (and in your totals).", "\u267B\uFE0F")
+        if restored < len(ids):
+            QMessageBox.warning(self, "SpendWise", f"{plural(len(ids) - restored, 'expense')} could not be "
+                                "restored because the 30 days are over.")
 
     def on_delete_forever(self):
-        expense_id = self.selected_expense_id()
-        if expense_id is None:
+        ids = self.selected_expense_ids()
+        if not ids:
             QMessageBox.information(self, "SpendWise", "Please select an expense first.")
             return
         answer = QMessageBox.question(self, "Delete forever",
-                                      "Permanently delete this expense?\nThis cannot be undone.",
+                                      f"Permanently delete {plural(len(ids), 'selected expense')}?\n"
+                                      "This cannot be undone.",
                                       QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
-            self.shell.db.delete_forever(self.shell.user_id, expense_id)
+            removed = self.shell.db.delete_forever(self.shell.user_id, ids)
         except sqlite3.Error as error:
-            QMessageBox.critical(self, "SpendWise", f"Could not delete the expense: {error}")
+            QMessageBox.critical(self, "SpendWise", f"Could not delete the expenses: {error}")
             return
         self.shell.data_changed()
-        self.shell.done("Deleted forever", "The expense was permanently removed.", "\U0001F5D1\uFE0F")
+        self.shell.done("Deleted forever", f"{plural(removed, 'expense')} permanently removed.",
+                        "\U0001F5D1\uFE0F")
 
 
 # =============================================================================
@@ -1779,6 +1959,9 @@ class AuthPage(QFrame):
         self.confirm_edit = QLineEdit()
         self.confirm_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.confirm_edit.setMaxLength(128)
+        self.show_password_box = QCheckBox("Show password")          # lets you see what you type
+        self.show_password_box.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.show_password_box.toggled.connect(self.toggle_password_visibility)
         self.confirm_label = QLabel("Confirm password")
         self.strength_bar = QProgressBar()                     # shows how strong the password is
         self.strength_bar.setRange(0, 100)
@@ -1812,6 +1995,7 @@ class AuthPage(QFrame):
         form.addWidget(self.rules_label)
         form.addWidget(self.confirm_label)
         form.addWidget(self.confirm_edit)
+        form.addWidget(self.show_password_box)
         form.addWidget(self.error_label)
         form.addSpacing(4)
         form.addWidget(self.submit_button)
@@ -1831,7 +2015,7 @@ class AuthPage(QFrame):
         self.subtitle.setText("Log in to see your budget." if login
                               else "Username: 3-20 letters, numbers or _ (underscore).")
         for widget in (self.strength_bar, self.strength_label, self.rules_label):
-            widget.setVisible(not login)                       # only needed when signing up
+            widget.setVisible(False)                           # they appear only while typing a new password
         self.confirm_label.setVisible(not login)
         self.confirm_edit.setVisible(not login)
         self.submit_button.setText("Log in" if login else "Sign up")
@@ -1840,21 +2024,27 @@ class AuthPage(QFrame):
         self.error_label.setText("")
         self.password_edit.clear()
         self.confirm_edit.clear()
+        self.show_password_box.setChecked(False)               # hide the password again
         self.username_edit.setFocus()
 
     def update_strength(self, *_):
-        """Redraw the checklist and the strength bar every time you type."""
+        """While you type a NEW password, show only the requirements you haven't met yet."""
         password = self.password_edit.text()
+        show = self.mode == "signup" and bool(password)
+        for widget in (self.strength_bar, self.strength_label, self.rules_label):
+            widget.setVisible(show)                            # hidden until you start typing
+        if not show:
+            return
         status = password_rule_status(password, self.username_edit.text().strip())
         met = sum(1 for _text, ok in status if ok)
-        lines = []
-        for text, ok in status:
-            mark, color = ("\u2713", "#4d7a2a") if ok else ("\u25cb", "#8c7b7f")   # tick or empty circle
-            lines.append(f"<span style='color:{color};'>{mark} {text}</span>")
+        missing = [text for text, ok in status if not ok]
+        if missing:                                            # list only what is still needed
+            lines = ["<span style='color:#8c7b7f;'>Still needed:</span>"]
+            lines += [f"<span style='color:#b0566f;'>\u25cb {text}</span>" for text in missing]
+        else:
+            lines = ["<span style='color:#4d7a2a;'>\u2713 Great! Your password meets every requirement.</span>"]
         self.rules_label.setText("<br>".join(lines))
-        if not password:
-            word, color = "", COLORS["line"]
-        elif met <= 2:
+        if met <= 2:
             word, color = "Weak", COLORS["danger"]
         elif met <= 4:
             word, color = "Fair", "#d99a13"
@@ -1862,9 +2052,15 @@ class AuthPage(QFrame):
             word, color = "Good", "#8fb04e"
         else:
             word, color = "Strong \U0001F4AA", COLORS["sage_d"]
-        self.strength_bar.setValue(round(met * 100 / len(status)) if password else 0)
+        self.strength_bar.setValue(round(met * 100 / len(status)))
         self.strength_bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 5px; }}")
         self.strength_label.setText(word)
+
+    def toggle_password_visibility(self, visible):
+        """Tick = show the real characters. Untick = show dots again (for both password boxes)."""
+        mode = QLineEdit.EchoMode.Normal if visible else QLineEdit.EchoMode.Password
+        self.password_edit.setEchoMode(mode)
+        self.confirm_edit.setEchoMode(mode)
 
     def toggle_mode(self):
         self.set_mode("signup" if self.mode == "login" else "login")
@@ -1895,9 +2091,11 @@ class AuthPage(QFrame):
     def do_signup(self, username, password, confirm):
         if not USERNAME_RE.match(username):
             self.error_label.setText("Username must be 3 to 20 letters, numbers, or underscores")
+        elif not password:
+            self.error_label.setText("Please create a password: 8+ characters with an uppercase letter, "
+                                     "a lowercase letter, a number, and a special character.")
         elif password_problems(password, username):
-            self.error_label.setText("Your password doesn't meet every requirement yet. "
-                                     "Check the list above.")
+            self.error_label.setText("Your password doesn't meet every requirement yet.")
         elif password != confirm:
             self.error_label.setText("Passwords do not match")
         else:
