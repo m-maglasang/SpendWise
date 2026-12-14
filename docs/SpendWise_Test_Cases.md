@@ -1,66 +1,146 @@
-# SpendWise (A Budgeting System) Test Cases
+## Test data used in the tests
 
-| ID | TEST SCENARIO | PRECONDITIONS | TEST STEPS | EXPECTED RESULT | ACTUAL RESULT | STATUS |
-| ----- | ----- | ----- | ----- | ----- | ----- | ----- |
-| AUTH_001 | Create an account with valid credentials | User is on the Sign up page and the username is not yet registered | 1. Enter a username containing 3–20 letters, numbers, or underscores. 2. Enter a password that meets all password rules. 3. Enter the same password in the confirmation field. 4. Click "Sign up". | The account is created, the user is logged in, starter categories are created, and the Dashboard is displayed. |  |  |
-| AUTH_002 | Sign up with a username shorter than 3 characters | User is on the Sign up page | 1. Enter a 2-character username. 2. Enter a valid strong password and matching confirmation. 3. Click "Sign up". | An error states that the username must be 3 to 20 letters, numbers, or underscores. The account is not created. |  |  |
-| AUTH_003 | Sign up with an invalid username format | User is on the Sign up page | 1. Enter a username containing a space or special symbol (for example, "user name!"). 2. Enter a valid strong password and matching confirmation. 3. Click "Sign up". | The username validation error is displayed and the account is not created. |  |  |
-| AUTH_004 | Sign up with a weak password | User is on the Sign up page | 1. Enter a valid username. 2. Enter a password that misses one or more password requirements. 3. Confirm the password. 4. Click "Sign up". | The password requirements are shown as unmet and the account is not created. |  |  |
-| AUTH_005 | Sign up with a password containing the username | User is on the Sign up page | 1. Enter username "Maria123". 2. Enter a password that otherwise meets the rules but contains "Maria123". 3. Confirm the password. 4. Click "Sign up". | The password is rejected because it contains the username. The account is not created. |  |  |
-| AUTH_006 | Sign up with mismatched passwords | User is on the Sign up page | 1. Enter a valid username. 2. Enter a strong password. 3. Enter a different value in the confirmation field. 4. Click "Sign up". | An error states that the passwords do not match. The account is not created. |  |  |
-| AUTH_007 | Sign up using an existing username | An account with the chosen username already exists | 1. Open the Sign up page. 2. Enter the existing username. 3. Enter a valid strong password and matching confirmation. 4. Click "Sign up". | An error states that the username is already taken. No duplicate account is created. |  |  |
-| AUTH_008 | Log in with valid credentials | A registered account exists and the Login page is displayed | 1. Enter the registered username. 2. Enter the correct password. 3. Click "Log in". | The user is authenticated and the Dashboard for that account is displayed. |  |  |
-| AUTH_009 | Log in with an incorrect password | A registered account exists and the Login page is displayed | 1. Enter a registered username. 2. Enter an incorrect password. 3. Click "Log in". | The message "Incorrect username or password" is displayed and access is not granted. |  |  |
-| AUTH_010 | Lock login after repeated failed attempts | A registered account exists and the login limiter has no previous failures for that username | 1. Enter the correct username with an incorrect password five times. 2. Attempt to log in again. | The username is temporarily locked and the message "Too many tries. Please wait a few minutes and try again." is displayed. |  |  |
-| AUTH_011 | Show and hide password text | User is on the Login or Sign up page | 1. Enter a password. 2. Enable the "Show password" option. 3. Disable the option. | The password is readable when enabled and masked when disabled. |  |  |
-| AUTH_012 | Log out of the application | User is logged in | 1. Click "Log out". | The application returns to the authentication page and the account's pages are no longer accessible until login. |  |  |
-| DB_001 | Keep account data separate | Two different user accounts exist | 1. Log in as User A and create an expense and a budget. 2. Log out. 3. Log in as User B. 4. Open the Dashboard, Expenses, Budget, and Archive pages. | User B can see only User B's own data. User A's expenses and budget are not displayed or accessible. |  |  |
-| EXP_001 | Add a new expense with valid details | User is logged in, is on the Expenses page, and at least one category exists | 1. Click "Add expense". 2. Enter description "Lunch". 3. Enter amount "85.50". 4. Select a category. 5. Select a valid date. 6. Click "Save expense". | The expense is saved, appears in the expense list with the correct details, and a success pop-up is displayed. |  |  |
-| EXP_002 | Add an expense with a peso sign and comma separators | User is on the Expenses page and a category exists | 1. Click "Add expense". 2. Enter a description. 3. Enter an amount such as "₱1,250.50". 4. Select a category and valid date. 5. Click "Save expense". | The amount is accepted and saved as ₱1,250.50. |  |  |
-| EXP_003 | Add an expense with an amount containing more than two decimal places | User is on the Expenses page and a category exists | 1. Open "Add expense". 2. Enter a description. 3. Enter amount "10.555". 4. Select a category and valid date. 5. Save the expense. | The amount is rounded to the nearest centavo using half-up rounding, so the saved amount is ₱10.56. |  |  |
-| EXP_NEG_001 | Add an expense with a negative amount | User is on the Expenses page and a category exists | 1. Click "Add expense". 2. Enter a description. 3. Enter amount "-5". 4. Select a category and valid date. 5. Click "Save expense". | An error states that the amount must be greater than zero. The expense is not saved. |  |  |
-| EXP_NEG_002 | Add an expense with a zero amount | User is on the Expenses page and a category exists | 1. Open "Add expense". 2. Enter a description. 3. Enter amount "0". 4. Select a category and valid date. 5. Save the expense. | An error states that the amount must be greater than zero. The expense is not saved. |  |  |
-| EXP_NEG_003 | Add an expense with a blank amount | User is on the Expenses page and a category exists | 1. Open "Add expense". 2. Enter a description. 3. Leave the amount blank. 4. Select a category and valid date. 5. Save the expense. | An error states that the amount is required. The expense is not saved. |  |  |
-| EXP_NEG_004 | Add an expense with a non-numeric amount | User is on the Expenses page and a category exists | 1. Open "Add expense". 2. Enter a description. 3. Enter amount "abc". 4. Select a category and valid date. 5. Save the expense. | An error states that the amount must be a number. The expense is not saved. |  |  |
-| EXP_NEG_005 | Add an expense without a description | User is on the Expenses page and a category exists | 1. Open "Add expense". 2. Leave the description blank. 3. Enter amount "50". 4. Select a category and valid date. 5. Save the expense. | The error "Description is required" is displayed and the expense is not saved. |  |  |
-| EXP_NEG_006 | Add an expense with a description longer than 100 characters | User is on the Expenses page and a category exists | 1. Open "Add expense". 2. Enter a description longer than 100 characters. 3. Enter a valid amount. 4. Select a category and valid date. 5. Save the expense. | The description input does not accept more than 100 characters; the expense cannot be saved with an overlong description. |  |  |
-| EXP_NEG_007 | Add an expense without selecting a category | User is on the Expenses page | 1. Open "Add expense". 2. Enter a description and valid amount. 3. Leave the category at "Choose a category". 4. Select a valid date. 5. Save the expense. | The error "Please choose a category" is displayed and the expense is not saved. |  |  |
-| EXP_004 | Edit an existing expense | At least one active expense exists | 1. Select one expense in the Expenses table. 2. Click "Edit". 3. Change its description, amount, category, or date. 4. Click "Save expense". | The selected expense is updated with the new values and a success pop-up is displayed. |  |  |
-| EXP_005 | Attempt to edit without selecting an expense | User is on the Expenses page and no row is selected | 1. Click "Edit". | An information message asks the user to select an expense first. No data is changed. |  |  |
-| EXP_006 | Attempt to edit multiple selected expenses | At least two active expenses exist | 1. Select two or more expense rows. 2. Click "Edit". | An information message asks the user to select just one expense to edit. No data is changed. |  |  |
-| EXP_007 | Search expenses by description | Several active expenses exist with different descriptions | 1. Enter a word or phrase from an expense description in the search field. | Only active expenses whose descriptions match the search text are displayed, and the displayed total reflects the filtered results. |  |  |
-| EXP_008 | Filter expenses by category | Active expenses exist in at least two categories | 1. Select a category from the category filter. | Only active expenses belonging to the selected category are displayed and the total is updated accordingly. |  |  |
-| EXP_009 | Filter expenses by period | Active expenses exist on dates in different weeks or months | 1. Select "Week" or "Month" in the period selector. 2. Navigate to another period using the previous or next arrow. | The expense list shows only expenses within the selected period, and the period label updates correctly. |  |  |
-| EXP_010 | Select and delete multiple expenses | At least two active expenses exist | 1. Select multiple expense rows using Ctrl or Shift. 2. Click "Delete". 3. Confirm the deletion. | The selected expenses are moved to the Archive, removed from the active Expenses list, and a success pop-up is displayed. |  |  |
-| EXP_011 | Cancel expense deletion | At least one active expense exists | 1. Select an expense. 2. Click "Delete". 3. Choose "No" in the confirmation dialog. | The expense remains in the active Expenses list and is not moved to the Archive. |  |  |
-| EXP_012 | Export expenses to CSV | User is on the Expenses page and at least one active expense exists | 1. Apply any desired period, category, or search filters. 2. Click "Export CSV". 3. Choose a destination and filename. 4. Save the file. | A CSV file is created containing the expenses matching the current filters. The export includes the expense details and a success pop-up is displayed. |  |  |
-| BUD_001 | Set a weekly budget | User is logged in and is on the Budget & 50/30/20 page | 1. Enter a valid positive amount in the weekly budget field. 2. Leave the monthly field empty if no monthly budget is needed. 3. Click "Save budget". | The weekly budget is saved, remains displayed when the page is reopened, and a success pop-up is displayed. |  |  |
-| BUD_002 | Set a monthly budget | User is logged in and is on the Budget & 50/30/20 page | 1. Enter a valid positive amount in the monthly budget field. 2. Click "Save budget". | The monthly budget is saved and displayed correctly. |  |  |
-| BUD_003 | Set both weekly and monthly budgets | User is on the Budget & 50/30/20 page | 1. Enter valid positive amounts in both weekly and monthly budget fields. 2. Click "Save budget". | Both budgets are saved independently and are displayed correctly. |  |  |
-| BUD_004 | Clear an existing budget | A weekly or monthly budget has already been saved | 1. Open the Budget & 50/30/20 page. 2. Clear the field for the budget to be removed while leaving the other field unchanged if applicable. 3. Click "Save budget". | The cleared period's budget is removed. Any other entered budget remains saved. |  |  |
-| BUD_NEG_001 | Enter a zero or negative budget | User is on the Budget & 50/30/20 page | 1. Enter "0" or a negative value in a budget field. 2. Click "Save budget". | A validation error is displayed and the invalid budget is not saved. |  |  |
-| BUD_NEG_002 | Enter a non-numeric budget | User is on the Budget & 50/30/20 page | 1. Enter alphabetic text in a budget field. 2. Click "Save budget". | A validation error is displayed and the invalid budget is not saved. |  |  |
-| BUD_005 | Display the 50/30/20 budget split | A valid budget is saved | 1. Open the Budget & 50/30/20 page. | The budget is divided into Needs 50%, Wants 30%, and Savings 20%. The displayed target amounts add up to the total budget, including any leftover centavo in Savings. |  |  |
-| DASH_001 | View dashboard with no budget set | User is logged in and has no budget for the selected period | 1. Open the Dashboard. | The Dashboard displays a notice to set a budget, shows the budget as "Not set", and shows the spending summary without a budget-based remaining amount. |  |  |
-| DASH_002 | View dashboard with no expenses | User has set a budget but has no expenses in the selected period | 1. Open the Dashboard. | Total spent is ₱0.00, the remaining amount equals the budget, and the 50/30/20 jars show no spending. |  |  |
-| DASH_003 | View dashboard with spending below 85% of budget | A budget and expenses totaling less than 85% of that budget exist in the selected period | 1. Open the Dashboard. | The overall budget status is "On track" and the remaining amount is calculated correctly. |  |  |
-| DASH_004 | View dashboard when spending reaches 85% of budget | A budget and expenses totaling exactly 85% of that budget exist in the selected period | 1. Open the Dashboard. | The overall budget status changes to "Almost there". |  |  |
-| DASH_005 | View dashboard when spending exceeds the budget | A budget and expenses totaling more than the budget exist in the selected period | 1. Open the Dashboard. | The Dashboard displays "Over budget", shows the amount exceeded, and does not show a negative amount as available spending. |  |  |
-| DASH_006 | Check dashboard category spending chart | At least two categories have active expenses in the selected period | 1. Open the Dashboard. | The donut chart and category legend display the spending totals by category, and the displayed total matches the active expenses in the period. |  |  |
-| DASH_007 | Navigate between week and month views | User is on the Dashboard | 1. Select "Week". 2. Select "Month". 3. Use the previous and next arrows. 4. Click "Today". | The displayed period label and dashboard totals update for the selected period. "Today" returns the view to the current period. |  |  |
-| CAT_001 | Add a custom category | User is on the Budget & 50/30/20 page | 1. Click "Add category". 2. Enter a unique category name. 3. Select Needs, Wants, or Savings. 4. Choose or enter an emoji. 5. Save the category. | The category is added to the user's category list with the selected bucket and emoji, and a success pop-up is displayed. |  |  |
-| CAT_002 | Add a category without an emoji | User is on the category management section | 1. Click "Add category". 2. Enter a unique name. 3. Select a bucket. 4. Leave the emoji field blank. 5. Save. | The category is saved using the default emoji for the selected bucket. |  |  |
-| CAT_003 | Add a duplicate category name | A category with the chosen name already exists for the user | 1. Click "Add category". 2. Enter the existing category name, regardless of letter case. 3. Select a bucket. 4. Save. | A duplicate-category error is displayed and no duplicate category is created. |  |  |
-| CAT_004 | Add a category without a name | User is on the category management section | 1. Click "Add category". 2. Leave the name blank. 3. Select a bucket. 4. Save. | The error "Please type a category name." is displayed and the category is not created. |  |  |
-| CAT_005 | Enter invalid emoji text | User is on the category dialog | 1. Enter a category name. 2. Enter letters or numbers in the emoji field. 3. Save. | The emoji validation error is displayed and the category is not saved. |  |  |
-| CAT_006 | Edit an existing category | At least one category exists | 1. Select a category. 2. Click "Edit category". 3. Change its name, bucket, or emoji. 4. Save. | The category is updated. Existing expenses associated with it continue to use the updated category information. |  |  |
-| CAT_007 | Delete an unused category | A category exists and is not assigned to any active or archived expense | 1. Select the category. 2. Click "Delete category". 3. Confirm if prompted. | The category is removed from the category list and a success pop-up is displayed. |  |  |
-| CAT_008 | Attempt to delete a category used by an expense | At least one active or archived expense uses the category | 1. Select the category. 2. Click "Delete category". | The category is not deleted and an error explains that it is used by expenses, including archived expenses. |  |  |
-| ARC_001 | View archived expenses | At least one expense has been deleted from the Expenses page | 1. Open the Archive page. | The archived expense is displayed in the Archive and is no longer displayed in the active Expenses list. |  |  |
-| ARC_002 | Restore an archived expense within 30 days | An expense was archived less than or equal to 30 days ago | 1. Open the Archive page. 2. Select the archived expense. 3. Click "Restore". | The expense is removed from the Archive and appears again in the active Expenses list. A success pop-up is displayed. |  |  |
-| ARC_003 | Restore multiple archived expenses | At least two restorable expenses exist in the Archive | 1. Select multiple archived expense rows. 2. Click "Restore". | All selected eligible expenses are restored to the active Expenses list and a success pop-up is displayed. |  |  |
-| ARC_004 | Attempt to restore without selecting an expense | Archive contains at least one expense and no row is selected | 1. Click "Restore". | An information message asks the user to select an expense first. No data is changed. |  |  |
-| ARC_005 | Permanently delete an archived expense | At least one expense exists in the Archive | 1. Select an archived expense. 2. Click "Delete forever". 3. Confirm the action. | The selected expense is permanently removed and no longer appears in the Archive or active Expenses list. A success pop-up is displayed. |  |  |
-| ARC_006 | Cancel permanent deletion | At least one expense exists in the Archive | 1. Select an archived expense. 2. Click "Delete forever". 3. Choose "No" in the confirmation dialog. | The archived expense remains in the Archive and is not permanently deleted. |  |  |
-| ARC_007 | Expire an archived expense after 30 days | Test database contains an archived expense with a deleted date/time older than 30 days | 1. Run the application's archive-expiration cleanup. 2. Open the Archive page. | The expired expense is permanently removed and is no longer available for restoration. |  |  |
-| UI_001 | Display success confirmation after an important action | User can perform an action such as adding an expense, saving a budget, or updating a category | 1. Complete one successful action. 2. Observe the confirmation dialog. 3. Click "OK". | A success pop-up with the action's confirmation message appears. Clicking "OK" closes the pop-up. |  |  |
+Accounts
+
+| **Account** | **Username** | **Password** |
+| --- | --- | --- |
+| A | mia_santos | Pastel-Pig-2026 |
+| B | ben_cruz | Sunny-Day-2026! |
+
+**Standard data:** set the budgets below, then add these five expenses, all dated within the same day.
+
+| **#** | **Description** | **Amount** | **Category** | **Group** |
+| --- | --- | --- | --- | --- |
+| 1 | Groceries | ₱320.00 | Food & Groceries | Needs |
+| 2 | Jeepney fare | ₱120.00 | Transportation | Needs |
+| 3 | Milk tea | ₱185.00 | Dining Out | Wants |
+| 4 | Movie night | ₱250.00 | Entertainment | Wants |
+| 5 | Emergency fund | ₱150.00 | Emergency Fund | Savings |
+
+Budgets: weekly ₱1,500.00 and monthly ₱6,000.00.
+
+**Numbers you should see with the standard data**
+
+|  | **Week view (budget ₱1,500)** | **Month view (budget ₱6,000)** |
+| --- | --- | --- |
+| Spent so far | ₱1,025.00 (68% used) | ₱1,025.00 (17% used) |
+| Left to spend | ₱475.00, "On track" | ₱4,975.00, "On track" |
+| Needs jar | ₱440.00 of ₱750.00, "₱310.00 left" | ₱440.00 of ₱3,000.00, "₱2,560.00 left" |
+| Wants jar | ₱435.00 of ₱450.00, "Only ₱15.00 left" | ₱435.00 of ₱1,800.00, "₱1,365.00 left" |
+| Savings jar | ₱150.00 of ₱300.00, "₱150.00 to go" | ₱150.00 of ₱1,200.00, "₱1,050.00 to go" |
+
+## 1. Sign Up
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| SGN_001 | Create an account with a valid username and strong password | App is on the Log in page; no account mia_santos exists | 1. Click "Create an account"<br>2. Username: mia_santos<br>3. Password: Pastel-Pig-2026<br>4. Confirm password: Pastel-Pig-2026<br>5. Click "Sign up"<br>6. Click OK on the pop-up | A pop-up titled "Account created" says "Welcome to SpendWise, mia_santos! Your account is ready. Next, set your weekly or monthly budget." After OK, the "Budget & 50/30/20" page is open and the sidebar shows mia_santos | Script Test (2026-12-13)<br>There's a pop-up titled "Account created" that said "Welcome to SpendWise, mia_santos! Your account is ready. Next, set your weekly or monthly budget." After OK, the "Budget & 50/30/20" page is open and the sidebar shows mia_santos | Pass |
+| SGN_002 | New account starts with the default categories | Fresh account just created | 1. On the Budget page, scroll to "Your categories" | 13 categories are listed: 6 Needs, 5 Wants, and 2 Savings, each with an emoji | Script Test (2026-12-13)<br>13 categories were listed: 6 Needs, 5 Wants, and 2 Savings, each with an emoji | Pass |
+| SGN_NEG_001 | Username too short | App is on the Sign up page | 1. Username: ab<br>2. Password: Pastel-Pig-2026 (both boxes)<br>3. Click "Sign up" | Red message: "Username must be 3 to 20 letters, numbers, or underscores". No account is created | Script Test (2026-12-13): <br>A red message appeared: "Username must be 3 to 20 letters, numbers, or underscores". No account is created | Pass |
+| SGN_NEG_002 | Username already taken | Account mia_santos exists | 1. On Sign up, use mia_santos with a strong password<br>2. Click "Sign up" | Red message: "That username is already taken" | Script Test (2026-12-13):<br>A red message: "That username is already taken" | Pass |
+
+## 2. Password Requirements and Show Password
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| PWD_001 | All requirements met | Same as above | 1. Type Abcdef1! | The list is replaced by "✓ Great! Your password meets every requirement." The strength reads "Strong 💪" and the bar is full | Script Test (2026-12-13):<br>The list was replaced by "✓ Great! Your password meets every requirement." The strength reads "Strong 💪" and the bar is full | Pass |
+| PWD_002 | Password must not contain the username | Sign up page, username mia_santos | 1. Type the password Mia_Santos1! | The list shows only "Does not contain your username". The strength is "Good". Clicking "Sign up" shows "Your password doesn't meet every requirement yet." | Script Test (2026-12-13): The list only showed "Does not contain your username". The strength is "Good". Clicking "Sign up" shows "Your password doesn't meet every requirement yet." | Pass |
+| PWD_NEG_001 | Each broken requirement is refused | Sign up page, username zed_user | 1. Try each password in both boxes and click "Sign up" each time: Abcde1! (7 characters), abcdefg1! (no uppercase), ABCDEFG1! (no lowercase), Abcdefgh! (no number), Abcdefg12 (no special character) | Each attempt shows "Your password doesn't meet every requirement yet." and no account is created. The list above shows the missing requirement | Script Test (2026-12-13): Each attempt showed "Your password doesn't meet every requirement yet." and no account is created. The list above shows the missing requirement | Pass |
+
+## 3. Log In, Log Out and Lockout
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| LOG_001 | Log in with correct details | Account A exists; app is on the Log in page | 1. Username: mia_santos<br>2. Password: Pastel-Pig-2026<br>3. Click "Log in"<br>4. Click OK | A "Login successful" pop-up says "Welcome back, mia_santos! You're now logged in." After OK, the Dashboard opens | Script Test (2026-12-13): A "Login successful" pop-up said "Welcome back, mia_santos! You're now logged in." After OK, the Dashboard opens | Pass |
+| LOG_002 | Log out | Logged in as A | 1. Click "Log out" in the sidebar<br>2. Click OK | A "Logged out" pop-up says "You've been logged out safely. See you soon!" The Log in page appears with empty boxes | Script Test (2026-12-13): <br>A "Logged out" pop-up said "You've been logged out safely. See you soon!" The Log in page appeared with empty boxes | Pass |
+| LOG_NEG_001 | Lockout after 5 wrong passwords | Account A exists; app freshly started | 1. Enter mia_santos with a wrong password and click "Log in", 5 times<br>2. Enter the correct password Pastel-Pig-2026 and click "Log in" | The first 5 attempts show "Incorrect username or password". The 6th attempt, even with the correct password, shows "Too many tries. Please wait a few minutes and try again." | Script Test (2026-12-13): <br>The first 5 attempts showed "Incorrect username or password". The 6th attempt, even with the correct password, shows "Too many tries. Please wait a few minutes and try again." | Pass |
+
+## 4. Dashboard: Weekly and Monthly Views
+
+Use the standard data (Account A, weekly ₱1,500 and monthly ₱6,000) unless the test says otherwise.
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| DSH_001 | Monthly summary numbers | Standard data | 1. Look at the 4 cards in Month view | "Monthly budget" ₱6,000.00; "Spent so far" ₱1,025.00 with "17% of budget used"; "Left to spend" ₱4,975.00 with "On track"; "Safe to spend today" = ₱4,975.00 ÷ days left in the month | Script Test (2026-12-13): "Monthly budget" ₱6,000.00; "Spent so far" ₱1,025.00 with "17% of budget used"; "Left to spend" ₱4,975.00 with "On track"; "Safe to spend today" = ₱4,975.00 ÷ days left in the month | Pass |
+| DSH_002 | Weekly summary numbers | Standard data | 1. Click "Week" | Subtitle "Here's your week at a glance." The label shows this week's Monday to Sunday dates (for example "Dec 7 – 13, 2026"). "Weekly budget" ₱1,500.00; "Spent so far" ₱1,025.00 with "68% of budget used"; "Left to spend" ₱475.00 with "On track" | Script Test (2026-12-13): Subtitle "Here's your week at a glance." The label shows this week's Monday to Sunday dates (for example "Dec 7 – 13, 2026"). "Weekly budget" ₱1,500.00; "Spent so far" ₱1,025.00 with "68% of budget used"; "Left to spend" ₱475.00 with "On track" | Pass |
+| DSH_003 | Previous and next period | Standard data, Month view | 1. Click ‹ (previous)<br>2. Click › (next) twice<br>3. Click "Today" | ‹ shows the previous month, where "Spent so far" is ₱0.00, "Safe to spend today" shows — with the note "viewing another period", Recent expenses is empty, and the chart area says "Nothing spent in this period yet." Next moves forward. "Today" returns to the current period | Script Test (2026-12-13): ‹ showed the previous month, where "Spent so far" is ₱0.00, "Safe to spend today" shows — with the note "viewing another period", Recent expenses were empty, and the chart area says "Nothing spent in this period yet." Next moves forward. "Today" returns to the current period | Pass |
+
+## 5. Budget
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| BUD_001 | Save weekly and monthly budgets | Logged in as A on the Budget page | 1. Weekly budget: 1500<br>2. Monthly budget: 6000<br>3. Click "Save budget"<br>4. Click OK | A "Budget saved" pop-up says "Your budget was updated. Open the Dashboard to see your 50/30/20 jars!" The page shows "Monthly: ₱6,000.00 Needs ₱3,000.00 · Wants ₱1,800.00 · Savings ₱1,200.00" and "Weekly: ₱1,500.00 Needs ₱750.00 · Wants ₱450.00 · Savings ₱300.00" | Script Test (2026-12-13): A "Budget saved" pop-up says "Your budget was updated. Open the Dashboard to see your 50/30/20 jars!" The page showed "Monthly: ₱6,000.00 Needs ₱3,000.00 · Wants ₱1,800.00 · Savings ₱1,200.00" and "Weekly: ₱1,500.00 Needs ₱750.00 · Wants ₱450.00 · Savings ₱300.00" | Pass |
+| BUD_002 | Split always adds up exactly | Budget page | 1. Weekly budget: 1500.55<br>2. Click "Save budget" | The split shows Needs ₱750.27, Wants ₱450.16, Savings ₱300.12 (the three add up to ₱1,500.55) | Script Test (2026-12-13): <br>The split showed Needs ₱750.27, Wants ₱450.16, Savings ₱300.12 (the three add up to ₱1,500.55) | Pass |
+| BUD_NEG_001 | Zero or negative budget | Budget page | 1. Weekly: 0, click "Save budget"<br>2. Weekly empty, Monthly: -100, click "Save budget" | Step 1: "Weekly budget must be greater than zero". Step 2: "Monthly budget must be greater than zero". Nothing is saved | Script Test (202<br>6-12-13): Step 1: "Weekly budget must be greater than zero". Step 2: "Monthly budget must be greater than zero". Nothing is saved | Pass |
+
+## 6. 50/30/20 Jars
+
+Check these on the Dashboard. A jar's fill is its spending as a share of its target, capped at 100%.
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| JAR_001 | Jars with the standard data | Standard data, Week view | 1. Look at the three jars | Needs "₱440.00 of ₱750.00" with chip "₱310.00 left". Wants "₱435.00 of ₱450.00" with chip "Only ₱15.00 left". Savings "₱150.00 of ₱300.00" with chip "₱150.00 to go". Each jar is filled to about 59%, 97%, and 50% | Script Test (2026-12-13): Needs "₱440.00 of ₱750.00" with chip "₱310.00 left". Wants "₱435.00 of ₱450.00" with chip "Only ₱15.00 left". Savings "₱150.00 of ₱300.00" with chip "₱150.00 to go". Each jar is filled to about 59%, 97%, and 50% | Pass |
+| JAR_002 | Exactly at the limit is not "over" | Standard data, Week view | 1. Add a Needs expense of ₱310 (Needs total becomes ₱750) | Needs shows "₱750.00 of ₱750.00" with chip "Only ₱0.00 left", not "Over by" | Script Test (2026-12-13): Needs showed "₱750.00 of ₱750.00" with chip "Only ₱0.00 left", not "Over by" | Pass |
+
+## 7. Adding and Editing Expenses
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| EXP_001 | Add an expense from the Dashboard | Logged in as A | 1. Click "+ Add expense"<br>2. What was it for: Milk tea<br>3. Amount: 85.50<br>4. Category: Dining Out<br>5. Keep today's date<br>6. Click "Save expense"<br>7. Click OK | An "Expense added" pop-up says "Milk tea (₱85.50) was added to your expenses." The Dashboard totals update. The expense is in the Expenses list shown as ₱85.50 | Script Test (2026-12-13): <br>An "Expense added" pop-up says "Milk tea (₱85.50) was added to your expenses." The Dashboard totals update. The expense is in the Expenses list shown as ₱85.50 | Pass |
+| EXP_002 | Peso sign and commas accepted | Add form open | 1. Amount: ₱1,200<br>2. Fill the other fields and save | Saved as ₱1,200.00 | Script Test (2026-12-13): Saved as ₱1,200.00 | Pass |
+| EXP_003 | Extra decimals are rounded | Add form open | 1. Amount: 10.005<br>2. Save | Saved as ₱10.01 | Script Test (2026-12-13): Saved as ₱10.01 | Pass |
+| EXP_NEG_001 | Empty or spaces-only description | Add form open | 1. Leave "What was it for?" empty (then try 3 spaces)<br>2. Amount: 50, pick a category<br>3. Click "Save expense" | Red message: "Description is required". The form stays open and nothing is saved | Script Test (2026-12-13): <br>A red message appeared: "Description is required". The form stays open and nothing is saved | Pass |
+| EXP_NEG_002 | Empty amount | Add form open | 1. Description Test, amount empty, pick a category<br>2. Click "Save expense" | "Amount is required" | Script Test (2026-12-13): "Amount is required" | Pass |
+
+## 8. Searching, Filtering and Exporting
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| SRC_001 | Search by description | Standard data, Expenses page, Month view | 1. Type tea in the search box<br>2. Type TEA | Only "Milk tea" is shown both times (not case-sensitive) | Script Test (2026-12-13): <br>Only "Milk tea" is shown both times (not case-sensitive) | Pass |
+| SRC_002 | Search and filter together | Standard data | 1. Category: Entertainment<br>2. Search: movie | One row (Movie night). Changing the search to tea shows no rows | Script Test (2026-12-13): <br>One row (Movie night). Changing the search to tea shows no rows | Pass |
+| SRC_003 | Export follows the current filters | Standard data | 1. Search tea<br>2. Click "⬇ Export CSV" and save | The file has only the "Milk tea" row. The pop-up says "Saved 1 expense" | Script Test (2026-12-13): <br>The file has only the "Milk tea" row. The pop-up says "Saved 1 expense" | Pass |
+| SRC_NEG_001 | Export to a place that cannot be written | Expenses page | 1. Export to a protected folder (for example a read-only folder) | A warning says "Could not write the file: …". The app keeps running and no success pop-up appears | Script Test (2026-12-13): A warning says "Could not write the file: …". The app keeps running and no success pop-up appears | Pass |
+
+## 9. Selecting Multiple Expenses
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| MUL_001 | Select separate rows with Ctrl | Standard data, Expenses page | 1. Click the first row<br>2. Hold Ctrl and click the third and fifth rows | Exactly those three rows are highlighted | Script Test (2026-12-13): Exactly those three rows are highlighted | Pass |
+| MUL_002 | Delete several expenses at once | Standard data | 1. Ctrl-click 3 rows<br>2. Click "Delete selected"<br>3. Read the question<br>4. Click Yes<br>5. Click OK | The question says "Move the 3 selected expenses to the Archive? You can restore them within 30 days." After Yes, an "Expenses deleted" pop-up says "3 expenses were moved to the Archive. You can restore them from the Archive page within 30 days." The 3 rows disappear and the totals drop | Script Test (2026-12-13): <br>The question says "Move the 3 selected expenses to the Archive? You can restore them within 30 days." After Yes, an "Expenses deleted" pop-up says "3 expenses were moved to the Archive. You can restore them from the Archive page within 30 days." The 3 rows disappear and the totals drop | Pass |
+
+## 10. Archive (30-Day Restore)
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| ARC_001 | Deleting moves an expense to the Archive | Standard data | 1. On Expenses, select "Groceries"<br>2. Click "Delete selected" and Yes<br>3. Click OK | The question says "Move the selected expense to the Archive? You can restore it within 30 days." The expense leaves the Expenses list, and the Dashboard totals, jars, donut chart, and recent list no longer include it | Script Test (2026-12-13): <br>The question says "Move the selected expense to the Archive? You can restore it within 30 days." The expense did not leave the Expenses list, and the Dashboard totals, jars, donut chart, and recent list no longer include it | Pass |
+| ARC_002 | Restoring brings everything back | Groceries is in the Archive | 1. Select it and click "Restore selected"<br>2. Check Expenses and the Dashboard | It returns to the Expenses list with its original date and category. The totals, jars, and chart return to the standard-data numbers | Script Test (2026-12-13): <br>It returns to the Expenses list with its original date and category. The totals, jars, and chart return to the standard-data numbers | Pass |
+| ARC_003 | Delete forever | An expense is in the Archive | 1. Select it, click "Delete forever", then Yes | The question says "Permanently delete 1 selected expense? This cannot be undone." The expense is gone and cannot be restored | Script Test (2026-12-13): <br>The question says "Permanently delete 1 selected expense? This cannot be undone." The expense is gone and cannot be restored | Pass |
+
+## 11. Categories and Emoji
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| CAT_001 | Add a category with a quick-pick emoji | Budget page | 1. Click "+ Add category"<br>2. Name: Pet food<br>3. Group: Needs<br>4. Click "Pick one…" and choose 🐶<br>5. Click "Save category"<br>6. Click OK | The emoji box fills with 🐶. A "Category added" pop-up says "“Pet food” was added to your categories." The list shows "🐶 Pet food — Needs". It also appears in the Needs column of the 50/30/20 card and in the Add expense category list | Script Test (2026-12-13): The emoji box fills with 🐶. A "Category added" pop-up says "“Pet food” was added to your categories." The list shows "🐶 Pet food — Needs". It also appears in the Needs column of the 50/30/20 card and in the Add expense category list | Pass |
+| CAT_002 | Rename and change the emoji | A custom category exists | 1. Edit it: new name Pet supplies, new emoji 🐱<br>2. Save and click OK | A "Category updated" pop-up says "“Pet supplies” was updated." The new name and emoji appear on the Budget page, in the Expenses table, in the Dashboard legend, and in the category lists | Script Test (2026-12-13): A "Category updated" pop-up says "“Pet supplies” was updated." The new name and emoji appear on the Budget page, in the Expenses table, in the Dashboard legend, and in the category lists | Pass |
+| CAT_NEG_001 | Duplicate name | A category Pet food exists | 1. Add a category named pet SUPPLIES | "You already have a category with that name" | Script Test (2026-12-13): "You already have a category with that name" | Pass |
+| CAT_NEG_002 | Delete a category that has expenses | "Food & Groceries" has an expense | 1. Select it and click "Delete selected" | "That category is used by some expenses (including archived ones), so it can't be deleted" | Script Test (2026-12-13): "That category is used by some expenses (including archived ones), so it can't be deleted" | Pass |
+
+## 12. Confirmation Pop-ups
+
+After each action the "it worked!" pop-up must appear with an OK button, and the app behind it cannot be used until OK is pressed.
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| POP_001 | Expense actions | Logged in | 1. Add an expense<br>2. Edit it<br>3. Delete it<br>4. Restore it from the Archive<br>5. Delete it again and choose "Delete forever" | Pop-ups: "Expense added", "Expense updated", "Expense deleted", "Expense restored", "Deleted forever" | Script Test (2026-12-13): Pop-ups: "Expense added", "Expense updated", "Expense deleted", "Expense restored", "Deleted forever" | Pass |
+
+## 13. Security and Privacy
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| SEC_001 | Accounts do not share data | Account A has standard data, an archived expense, and a custom category; account B exists | 1. Log out of A and log in as B<br>2. Look at Dashboard, Expenses, Budget, Archive | B sees no expenses, no budgets, an empty Archive, and only the 13 default categories | Script Test (2026-12-13): B sees no expenses, no budgets, an empty Archive, and only the 13 default categories | Pass |
+
+## 14. Data Saving and Display
+
+| **ID** | **TEST SCENARIO** | **PRECONDITION** | **TEST STEPS** | **EXPECTED RESULT** | **ACTUAL RESULT** | **STATUS** |
+| --- | --- | --- | --- | --- | --- | --- |
+| DAT_001 | Data is saved between runs | Account A has expenses, budgets, a custom category, and an archived expense | 1. Close the app<br>2. Run it again and log in | Everything is still there | Script Test (2026-12-13): Everything is still there | Pass |
+| DAT_002 | Peso sign on all money | Standard data | 1. Look at the Dashboard cards, jars, legend, tables, Budget page text, and pop-ups | Every money amount starts with ₱, uses commas for thousands, and shows exactly 2 decimals (for example ₱1,234.50) | Script Test (2026-12-13): Every money amount starts with ₱, uses commas for thousands, and shows exactly 2 decimals (for example ₱1,234.50) | Pass |
